@@ -1,0 +1,65 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: booking-service
+spec:
+  selector: { matchLabels: { app: booking-service } }
+  template:
+    metadata:
+      labels: { app: booking-service }
+      annotations:   # scraped by Prometheus (k8s/base/monitoring)
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8083"
+        prometheus.io/path: /actuator/prometheus
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: booking-service
+          image: gobus/booking-service
+          envFrom: [{ configMapRef: { name: gobus-config } }]
+          env:   # only the secret keys this service uses
+            - name: POSTGRES_DB
+              valueFrom: { secretKeyRef: { name: gobus-env, key: POSTGRES_DB, optional: true } }
+            - name: POSTGRES_USER
+              valueFrom: { secretKeyRef: { name: gobus-env, key: POSTGRES_USER, optional: true } }
+            - name: POSTGRES_PASSWORD
+              valueFrom: { secretKeyRef: { name: gobus-env, key: POSTGRES_PASSWORD } }
+            - name: REDIS_PASSWORD
+              valueFrom: { secretKeyRef: { name: gobus-env, key: REDIS_PASSWORD, optional: true } }
+            - name: RABBITMQ_USERNAME
+              valueFrom: { secretKeyRef: { name: gobus-env, key: RABBITMQ_USERNAME, optional: true } }
+            - name: RABBITMQ_PASSWORD
+              valueFrom: { secretKeyRef: { name: gobus-env, key: RABBITMQ_PASSWORD } }
+            - name: RABBITMQ_VHOST
+              valueFrom: { secretKeyRef: { name: gobus-env, key: RABBITMQ_VHOST, optional: true } }
+            - name: TELEGRAM_BOT_TOKEN
+              valueFrom: { secretKeyRef: { name: gobus-env, key: TELEGRAM_BOT_TOKEN, optional: true } }
+            - name: TELEGRAM_ENABLED
+              valueFrom: { secretKeyRef: { name: gobus-env, key: TELEGRAM_ENABLED, optional: true } }
+            - name: BAKONG_ACCOUNT_ID
+              valueFrom: { secretKeyRef: { name: gobus-env, key: BAKONG_ACCOUNT_ID, optional: true } }
+            - name: BAKONG_BASE_URL
+              valueFrom: { secretKeyRef: { name: gobus-env, key: BAKONG_BASE_URL, optional: true } }
+            - name: ACQUIRINGBANK
+              valueFrom: { secretKeyRef: { name: gobus-env, key: ACQUIRINGBANK, optional: true } }
+            - name: MERCHANTNAME
+              valueFrom: { secretKeyRef: { name: gobus-env, key: MERCHANTNAME, optional: true } }
+            - name: MOBILENUMBERSTORELABEL
+              valueFrom: { secretKeyRef: { name: gobus-env, key: MOBILENUMBERSTORELABEL, optional: true } }
+            - name: STORELABEL
+              valueFrom: { secretKeyRef: { name: gobus-env, key: STORELABEL, optional: true } }
+            - name: EMAIL
+              valueFrom: { secretKeyRef: { name: gobus-env, key: EMAIL, optional: true } }
+          ports: [{ containerPort: 8083 }]
+          # startup: up to 5 min for Spring to boot before liveness kicks in
+          startupProbe: { httpGet: { path: /actuator/health/liveness, port: 8083 }, periodSeconds: 10, failureThreshold: 30 }
+          # liveness: restart only if the JVM itself is stuck (does not check DB/Redis)
+          livenessProbe: { httpGet: { path: /actuator/health/liveness, port: 8083 }, periodSeconds: 20, failureThreshold: 3 }
+          # readiness: full health (DB, Redis, ...) — failing just removes the pod from the Service
+          readinessProbe: { httpGet: { path: /actuator/health, port: 8083 }, periodSeconds: 10 }
+          resources: { requests: { cpu: 250m, memory: 512Mi }, limits: { memory: 1Gi } }
+          securityContext:   # image has no USER, so pick a non-root uid here (the app only writes to /tmp)
+            runAsNonRoot: true
+            runAsUser: 10001
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }

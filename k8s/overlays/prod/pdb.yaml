@@ -1,0 +1,31 @@
+# Keep at least 1 pod up during node drains / cluster upgrades
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: user-service }
+spec:
+  minAvailable: 1
+  selector: { matchLabels: { app: user-service } }
+---
+# Keep at least 1 pod up during node drains / cluster upgrades
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: gateway-service }
+spec:
+  minAvailable: 1
+  selector: { matchLabels: { app: gateway-service } }
+---
+# Keep at least 1 pod up during node drains / cluster upgrades
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: admin-frontend }
+spec:
+  minAvailable: 1
+  selector: { matchLabels: { app: admin-frontend } }
+---
+# Keep at least 1 pod up during node drains / cluster upgrades
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: nginx }
+spec:
+  minAvailable: 1
+  selector: { matchLabels: { app: nginx } }

@@ -1,0 +1,52 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: alertmanager
+spec:
+  selector: { matchLabels: { app: alertmanager } }
+  template:
+    metadata: { labels: { app: alertmanager } }
+    spec:
+      enableServiceLinks: false
+      initContainers:
+        # Render the config template with the Telegram secrets (Alertmanager has no env substitution)
+        - name: render-config
+          image: busybox:1.36
+          command:
+            - sh
+            - -c
+            - >-
+              sed -e "s|__TOKEN__|$TELEGRAM_BOT_TOKEN|" -e "s|__CHAT_ID__|$TELEGRAM_ALERT_CHAT_ID|" -e "s|__ENV__|$GOBUS_ENV|"
+              /template/alertmanager.yml > /config/alertmanager.yml
+          env:
+            - name: TELEGRAM_BOT_TOKEN
+              valueFrom: { secretKeyRef: { name: gobus-env, key: TELEGRAM_BOT_TOKEN } }
+            - name: TELEGRAM_ALERT_CHAT_ID
+              valueFrom: { secretKeyRef: { name: gobus-env, key: TELEGRAM_ALERT_CHAT_ID } }
+            - name: GOBUS_ENV
+              valueFrom: { configMapKeyRef: { name: gobus-config, key: GOBUS_ENV } }
+          securityContext: { runAsNonRoot: true, runAsUser: 65534, allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          volumeMounts:
+            - { name: template, mountPath: /template }
+            - { name: config, mountPath: /config }
+      containers:
+        - name: alertmanager
+          image: prom/alertmanager:v0.27.0
+          args:
+            - --config.file=/config/alertmanager.yml
+            - --storage.path=/alertmanager
+          ports: [{ containerPort: 9093 }]
+          readinessProbe: { httpGet: { path: /-/ready, port: 9093 } }
+          livenessProbe: { httpGet: { path: /-/healthy, port: 9093 }, periodSeconds: 30 }
+          resources: { requests: { cpu: 20m, memory: 32Mi }, limits: { memory: 128Mi } }
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }
+          volumeMounts:
+            - { name: config, mountPath: /config }
+            - { name: data, mountPath: /alertmanager }
+      volumes:
+        - name: template
+          configMap: { name: alertmanager-config }
+        - name: config
+          emptyDir: { medium: Memory }   # holds the rendered config incl. bot token: RAM only
+        - name: data
+          emptyDir: {}

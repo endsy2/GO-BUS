@@ -1,0 +1,15 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: admin-frontend
+spec:
+  selector: { matchLabels: { app: admin-frontend } }
+  template:
+    metadata: { labels: { app: admin-frontend } }
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: admin-frontend
+          image: gobus/admin-frontend   # REACT_APP_* are baked in at docker build time
+          ports: [{ containerPort: 3000 }]
+          resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 256Mi } }

@@ -1,0 +1,4 @@
+# Applied to every Spring Deployment in dev: lower requests so the stack fits on a laptop
+- op: replace
+  path: /spec/template/spec/containers/0/resources/requests
+  value: { cpu: 100m, memory: 384Mi }

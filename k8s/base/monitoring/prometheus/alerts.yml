@@ -1,0 +1,57 @@
+# Alert rules. `app` = pod label (user-service, booking-service, rabbitmq, ...).
+groups:
+  - name: gobus
+    rules:
+      - alert: ServiceDown
+        expr: up == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.app }} ({{ $labels.pod }}) is not responding to Prometheus for 2 minutes"
+
+      - alert: ServiceRestarting
+        expr: changes(process_start_time_seconds[30m]) > 2
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.app }} ({{ $labels.pod }}) restarted {{ $value }} times in 30 minutes"
+
+      - alert: HighErrorRate
+        expr: |
+          sum by (app) (rate(http_server_requests_seconds_count{status=~"5.."}[5m]))
+            / sum by (app) (rate(http_server_requests_seconds_count[5m])) > 0.05
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.app }}: {{ $value | humanizePercentage }} of requests return 5xx"
+
+      - alert: SlowResponses
+        expr: |
+          sum by (app) (rate(http_server_requests_seconds_sum{uri!~".*ws.*"}[5m]))
+            / sum by (app) (rate(http_server_requests_seconds_count{uri!~".*ws.*"}[5m])) > 1
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.app }}: average response time {{ $value | humanizeDuration }}"
+
+      - alert: JvmHeapHigh
+        expr: |
+          sum by (app, pod) (jvm_memory_used_bytes{area="heap"})
+            / sum by (app, pod) (jvm_memory_max_bytes{area="heap"} > 0) > 0.9
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $labels.app }} ({{ $labels.pod }}): heap {{ $value | humanizePercentage }} full"
+
+      - alert: DbConnectionPoolExhausted
+        expr: max by (app) (hikaricp_connections_pending) > 0
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "{{ $labels.app }}: requests waiting for a database connection (Postgres down or pool too small)"
+
+      - alert: RabbitMqBacklog
+        expr: sum(rabbitmq_queue_messages_ready) > 1000
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "RabbitMQ: {{ $value }} messages waiting — consumers are stuck or too slow"

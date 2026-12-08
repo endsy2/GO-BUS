@@ -1,0 +1,10 @@
+# Loads every *.json in /var/lib/grafana/dashboards into the "Go Bus" folder.
+# To add a dashboard: export its JSON from Grafana, save it next to gobus-overview.json,
+# and add it to configMapGenerator grafana-dashboards in ../kustomization.yaml.
+apiVersion: 1
+providers:
+  - name: gobus
+    folder: Go Bus
+    type: file
+    allowUiUpdates: true     # you can edit in the UI, but changes are lost on restart: export them to git
+    options: { path: /var/lib/grafana/dashboards }

@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: bus-service
+spec:
+  selector: { app: bus-service }
+  ports: [{ port: 8082 }]

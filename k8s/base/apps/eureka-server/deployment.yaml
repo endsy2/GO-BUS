@@ -1,0 +1,32 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: eureka-server
+spec:
+  selector: { matchLabels: { app: eureka-server } }
+  template:
+    metadata:
+      labels: { app: eureka-server }
+      annotations:   # scraped by Prometheus (k8s/base/monitoring)
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8761"
+        prometheus.io/path: /actuator/prometheus
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: eureka-server
+          image: gobus/eureka-server
+          envFrom: [{ configMapRef: { name: gobus-config } }]
+          ports: [{ containerPort: 8761 }]
+          # startup: up to 5 min for Spring to boot before liveness kicks in
+          startupProbe: { httpGet: { path: /actuator/health/liveness, port: 8761 }, periodSeconds: 10, failureThreshold: 30 }
+          # liveness: restart only if the JVM itself is stuck (does not check DB/Redis)
+          livenessProbe: { httpGet: { path: /actuator/health/liveness, port: 8761 }, periodSeconds: 20, failureThreshold: 3 }
+          # readiness: full health (DB, Redis, ...) — failing just removes the pod from the Service
+          readinessProbe: { httpGet: { path: /actuator/health, port: 8761 }, periodSeconds: 10 }
+          resources: { requests: { cpu: 250m, memory: 512Mi }, limits: { memory: 1Gi } }
+          securityContext:   # image has no USER, so pick a non-root uid here (the app only writes to /tmp)
+            runAsNonRoot: true
+            runAsUser: 10001
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }

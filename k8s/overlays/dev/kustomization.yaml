@@ -1,0 +1,49 @@
+# ─────────────────────────────────────────────────────────────────────────────
+#  DEV overlay — local Docker Desktop / OrbStack, images built locally (tag :local)
+#
+#      cp .env.prod.example k8s/overlays/dev/.env     # git-ignored; fill in REQUIRED values
+#      kubectl apply -k k8s/overlays/dev
+# ─────────────────────────────────────────────────────────────────────────────
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: gobus-dev
+
+resources:
+  - ../../base
+
+labels:
+  - pairs: { app.kubernetes.io/instance: dev }
+    includeSelectors: false
+    includeTemplates: true
+
+# This environment's secrets (same keys as .env.prod.example)
+secretGenerator:
+  - name: gobus-env
+    envs: [.env]
+
+configMapGenerator:
+  - name: gobus-config
+    behavior: merge
+    literals:
+      - GOBUS_ENV=dev   # shown in Telegram alerts
+      - SPRING_PROFILES_ACTIVE=dev
+
+images:
+  - name: gobus/eureka-server
+    newTag: local
+  - name: gobus/user-service
+    newTag: local
+  - name: gobus/bus-service
+    newTag: local
+  - name: gobus/booking-service
+    newTag: local
+  - name: gobus/gateway-service
+    newTag: local
+  - name: gobus/admin-frontend
+    newTag: local
+
+# Smaller footprint for a laptop
+patches:
+  - path: resources-small.yaml
+    target: { kind: Deployment, name: "(user|bus|booking|gateway)-service|eureka-server" }   # regex: the Spring apps

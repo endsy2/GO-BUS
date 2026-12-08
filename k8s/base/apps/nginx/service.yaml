@@ -1,0 +1,10 @@
+# Single entry point, nginx.conf from k8s/base/nginx/ (shared with docker-compose.prod.yml) (upstream names = Service names).
+# LoadBalancer: Docker Desktop serves it on http://localhost; elsewhere use port-forward.
+apiVersion: v1
+kind: Service
+metadata:
+  name: nginx
+spec:
+  type: LoadBalancer
+  selector: { app: nginx }
+  ports: [{ port: 80 }]

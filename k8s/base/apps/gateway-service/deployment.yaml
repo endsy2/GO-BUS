@@ -1,0 +1,39 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway-service
+spec:
+  selector: { matchLabels: { app: gateway-service } }
+  template:
+    metadata:
+      labels: { app: gateway-service }
+      annotations:   # scraped by Prometheus (k8s/base/monitoring)
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: /actuator/prometheus
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: gateway-service
+          image: gobus/gateway-service
+          envFrom: [{ configMapRef: { name: gobus-config } }]
+          env:   # only the secret keys this service uses
+            - name: REDIS_PASSWORD
+              valueFrom: { secretKeyRef: { name: gobus-env, key: REDIS_PASSWORD, optional: true } }
+            - name: JWT_PUBLIC_KEY
+              valueFrom: { secretKeyRef: { name: gobus-env, key: JWT_PUBLIC_KEY } }
+            - name: CORS_ALLOWED_ORIGINS
+              valueFrom: { secretKeyRef: { name: gobus-env, key: CORS_ALLOWED_ORIGINS, optional: true } }
+          ports: [{ containerPort: 8080 }]
+          # startup: up to 5 min for Spring to boot before liveness kicks in
+          startupProbe: { httpGet: { path: /actuator/health/liveness, port: 8080 }, periodSeconds: 10, failureThreshold: 30 }
+          # liveness: restart only if the JVM itself is stuck (does not check DB/Redis)
+          livenessProbe: { httpGet: { path: /actuator/health/liveness, port: 8080 }, periodSeconds: 20, failureThreshold: 3 }
+          # readiness: full health (DB, Redis, ...) — failing just removes the pod from the Service
+          readinessProbe: { httpGet: { path: /actuator/health, port: 8080 }, periodSeconds: 10 }
+          resources: { requests: { cpu: 250m, memory: 512Mi }, limits: { memory: 1Gi } }
+          securityContext:   # image has no USER, so pick a non-root uid here (the app only writes to /tmp)
+            runAsNonRoot: true
+            runAsUser: 10001
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }

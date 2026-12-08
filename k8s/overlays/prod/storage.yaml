@@ -1,0 +1,5 @@
+# Bigger database volume in prod. NOTE: volumeClaimTemplates can't change on an existing
+# StatefulSet — set this before the first prod deploy (or resize the PVC directly).
+- op: replace
+  path: /spec/volumeClaimTemplates/0/spec/resources/requests/storage
+  value: 20Gi

@@ -1,0 +1,59 @@
+# ─────────────────────────────────────────────────────────────────────────────
+#  Go Bus Express — Kubernetes BASE (shared by every environment)
+#  Don't apply this directly: deploy an overlay, e.g.  kubectl apply -k k8s/overlays/dev
+#  The base has no Secret and no image tags; each overlay supplies those.
+# ─────────────────────────────────────────────────────────────────────────────
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Standard labels on every resource and pod (selectors stay `app: x`: they are immutable)
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: gobus
+      app.kubernetes.io/managed-by: kustomize
+    includeSelectors: false
+    includeTemplates: true
+
+resources:
+  - namespace.yaml
+  # infrastructure
+  - infra/minio
+  - infra/postgres
+  - infra/rabbitmq
+  - infra/redis
+  # applications
+  - apps/admin-frontend
+  - apps/booking-service
+  - apps/bus-service
+  - apps/eureka-server
+  - apps/gateway-service
+  - apps/nginx
+  - apps/user-service
+  # monitoring: Prometheus + Alertmanager → Telegram
+  - monitoring
+
+# Non-secret wiring shared by every service: in-cluster hostnames = Service names.
+# Overlays add SPRING_PROFILES_ACTIVE (behavior: merge).
+configMapGenerator:
+  - name: gobus-config
+    literals:
+      - EUREKA_URL=http://eureka-server:8761/eureka/
+      - EUREKA_INSTANCE_HOSTNAME=eureka-server
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - PGSSLMODE=disable
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - RABBITMQ_HOST=rabbitmq
+      - RABBITMQ_PORT=5672
+      - MINIO_ENDPOINT=http://minio:9000
+      - USER_SERVICE_URL=http://user-service:8081
+      - BUS_SERVICE_URL=http://bus-service:8082
+      - BOOKING_SERVICE_URL=http://booking-service:8083
+      - BUS_SERVICE_WS_URL=ws://bus-service:8082
+      - BOOKING_SERVICE_WS_URL=ws://booking-service:8083
+      # adds /actuator/prometheus (overrides the yml; nginx blocks it from outside)
+      - MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE=health,info,prometheus
+  - name: nginx-conf
+    files:
+      - nginx.conf=nginx/nginx.conf

@@ -1,0 +1,44 @@
+# ─────────────────────────────────────────────────────────────────────────────
+#  STAGING overlay — prod-like config, single replicas. Set newName: <registry>/<image> below for a real cluster
+#
+#      cp .env.prod.example k8s/overlays/staging/.env     # git-ignored; fill in REQUIRED values
+#      kubectl apply -k k8s/overlays/staging
+# ─────────────────────────────────────────────────────────────────────────────
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: gobus-staging
+
+resources:
+  - ../../base
+
+labels:
+  - pairs: { app.kubernetes.io/instance: staging }
+    includeSelectors: false
+    includeTemplates: true
+
+# This environment's secrets (same keys as .env.prod.example)
+secretGenerator:
+  - name: gobus-env
+    envs: [.env]
+
+configMapGenerator:
+  - name: gobus-config
+    behavior: merge
+    literals:
+      - GOBUS_ENV=staging   # shown in Telegram alerts
+      - SPRING_PROFILES_ACTIVE=prod
+
+images:
+  - name: gobus/eureka-server
+    newTag: staging
+  - name: gobus/user-service
+    newTag: staging
+  - name: gobus/bus-service
+    newTag: staging
+  - name: gobus/booking-service
+    newTag: staging
+  - name: gobus/gateway-service
+    newTag: staging
+  - name: gobus/admin-frontend
+    newTag: staging

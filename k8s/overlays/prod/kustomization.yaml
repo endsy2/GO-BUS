@@ -1,0 +1,53 @@
+# ─────────────────────────────────────────────────────────────────────────────
+#  PROD overlay — 2 replicas for stateless services + PodDisruptionBudgets, bigger volumes.
+#  Set newName: <registry>/<image> and an immutable newTag (e.g. git SHA) below.
+#
+#      cp .env.prod.example k8s/overlays/prod/.env     # git-ignored; fill in REQUIRED values
+#      kubectl apply -k k8s/overlays/prod
+# ─────────────────────────────────────────────────────────────────────────────
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: gobus-prod
+
+resources:
+  - ../../base
+  - pdb.yaml
+
+labels:
+  - pairs: { app.kubernetes.io/instance: prod }
+    includeSelectors: false
+    includeTemplates: true
+
+# This environment's secrets (same keys as .env.prod.example)
+secretGenerator:
+  - name: gobus-env
+    envs: [.env]
+
+configMapGenerator:
+  - name: gobus-config
+    behavior: merge
+    literals:
+      - GOBUS_ENV=prod   # shown in Telegram alerts
+      - SPRING_PROFILES_ACTIVE=prod
+
+images:
+  - name: gobus/eureka-server
+    newTag: prod
+  - name: gobus/user-service
+    newTag: prod
+  - name: gobus/bus-service
+    newTag: prod
+  - name: gobus/booking-service
+    newTag: prod
+  - name: gobus/gateway-service
+    newTag: prod
+  - name: gobus/admin-frontend
+    newTag: prod
+
+patches:
+  # Only stateless services scale out. bus-service and booking-service stay at 1:
+  # they use an in-memory STOMP broker / @Scheduled jobs that would break or double-run.
+  - path: replicas.yaml
+  - path: storage.yaml
+    target: { kind: StatefulSet, name: postgres }

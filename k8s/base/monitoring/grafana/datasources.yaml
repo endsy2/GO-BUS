@@ -1,0 +1,15 @@
+# Provisioned on startup: Prometheus (+ Alertmanager to see/silence alerts in Grafana)
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    uid: prometheus          # dashboards reference this uid
+    type: prometheus
+    url: http://prometheus:9090
+    isDefault: true
+    editable: false
+  - name: Alertmanager
+    uid: alertmanager
+    type: alertmanager
+    url: http://alertmanager:9093
+    jsonData: { implementation: prometheus }
+    editable: false

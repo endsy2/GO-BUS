@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: minio
+spec:
+  clusterIP: None   # headless: required by the StatefulSet's serviceName (stable pod DNS)
+  selector: { app: minio }
+  ports:
+    - { name: api, port: 9000 }
+    - { name: console, port: 9001 }
