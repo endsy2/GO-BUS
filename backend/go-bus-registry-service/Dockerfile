@@ -12,10 +12,10 @@ RUN gradle build -x test --no-daemon
 
 
 # ─── Stage 2: Runtime ───────────────────────────
-FROM eclipse-temurin:17-jre-alpine
+FROM eclipse-temurin:17-jre-jammy
 WORKDIR /app
 
-RUN apk add --no-cache curl
+RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
 
 # Copy built jar with explicit name
 COPY --from=build /app/build/libs/eureka-server-*.jar app.jar
